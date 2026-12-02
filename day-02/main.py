@@ -43,3 +43,62 @@ print("\n\n--- PRIORITISED RESEARCH QUESTIONS ---")
 
 for question in sorted(plan.questions, key=lambda q: q.priority):
     print(question.priority, question.question)
+
+
+
+from research import create_researcher
+
+researcher = create_researcher()
+
+questions = sorted(
+    plan.questions,
+    key=lambda q: q.priority
+)
+
+first_question = questions[0]
+
+print("\n--- SELECTED RESEARCH QUESTION ---")
+print(first_question.question)
+
+print("\n--- RATIONALE ---")
+print(first_question.rationale)
+
+research_input = (
+    f"Overall objective: {plan.objective}\n\n"
+    f"Research question: {first_question.question}\n\n"
+    f"Why this matters: {first_question.rationale}"
+)
+
+research_result = Runner.run_sync(
+    researcher,
+    research_input,
+    max_turns=15
+)
+
+print("\n--- RESEARCH FINDINGS ---")
+print(research_result.final_output)
+
+planner_usage = result.context_wrapper.usage
+research_usage = research_result.context_wrapper.usage
+
+print("\n--- COMBINED USAGE ---")
+
+print(
+    "Requests:",
+    planner_usage.requests + research_usage.requests
+)
+
+print(
+    "Input tokens:",
+    planner_usage.input_tokens + research_usage.input_tokens
+)
+
+print(
+    "Output tokens:",
+    planner_usage.output_tokens + research_usage.output_tokens
+)
+
+print(
+    "Total tokens:",
+    planner_usage.total_tokens + research_usage.total_tokens
+)

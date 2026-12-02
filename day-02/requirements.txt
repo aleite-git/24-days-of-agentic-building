@@ -1,3 +1,4 @@
+requests
 openai-agents
 python-dotenv
 ddgs
