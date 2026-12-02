@@ -1,0 +1,57 @@
+
+# API keys, credentials and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+secrets.json
+secrets/
+credentials/
+.netrc
+.npmrc
+.pypirc
+
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local databases and agent memory
+*.db
+*.sqlite
+*.sqlite3
+notes.txt
+memory/
+
+# Research data and generated outputs
+research_data/
+outputs/
+reports/
+
+# Logs, debugging and agent traces
+*.log
+logs/
+traces/
+debug/
+request_payloads/
+
+# VS Code
+.vscode/
+
+# macOS
+.DS_Store
+
+# Build artefacts
+build/
+dist/
+*.egg-info/
+
