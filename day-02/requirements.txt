@@ -1,0 +1,6 @@
+openai-agents
+python-dotenv
+ddgs
+pydantic
+trafilatura
+PySocks
