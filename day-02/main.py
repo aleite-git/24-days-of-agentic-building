@@ -4,6 +4,17 @@ from agents import Agent, Runner
 from models import get_model
 from schemas import ResearchPlan
 from datetime import date
+from verification import verify_quote
+from tools import SOURCE_CACHE
+from research import create_researcher
+from collections import Counter
+from urllib.parse import urlparse
+import json
+from evaluation import evaluate_research
+from tools import (
+    reset_research_budget,
+    get_research_budget
+)
 
 load_dotenv()
 
@@ -23,6 +34,11 @@ planner = Agent(
     output_type=ResearchPlan
 )
 
+reset_research_budget(
+    max_searches=3,
+    max_reads=5
+)
+
 result = Runner.run_sync(
     planner,
     "Investigate whether nuclear energy is a good "
@@ -39,21 +55,17 @@ print("\n--- OUTPUT TYPE ---")
 print(type(plan))
 
 
-print("\n\n--- PRIORITISED RESEARCH QUESTIONS ---")
-
-for question in sorted(plan.questions, key=lambda q: q.priority):
-    print(question.priority, question.question)
-
-
-
-from research import create_researcher
-
-researcher = create_researcher()
+print("\n--- PRIORITISED RESEARCH QUESTIONS ---")
 
 questions = sorted(
     plan.questions,
     key=lambda q: q.priority
 )
+
+for question in questions:
+    print(question.priority, question.question)
+
+researcher = create_researcher()
 
 first_question = questions[0]
 
@@ -102,3 +114,95 @@ print(
     "Total tokens:",
     planner_usage.total_tokens + research_usage.total_tokens
 )
+
+
+# experiment A.
+
+findings = research_result.final_output
+
+MIN_CREDIBILITY = 4
+MIN_RELEVANCE = 4
+
+accepted_evidence = []
+rejected_evidence = []
+
+verified_count = 0
+
+print("\n--- EVIDENCE VERIFICATION ---")
+
+for evidence in findings.evidence:
+    reasons = []
+
+    quote_verified = verify_quote(
+        evidence.source_url,
+        evidence.supporting_quote
+    )
+
+    if quote_verified:
+        verified_count += 1
+
+    if evidence.credibility_score < MIN_CREDIBILITY:
+        reasons.append("Insufficient credibility")
+
+    if evidence.relevance_score < MIN_RELEVANCE:
+        reasons.append("Insufficient relevance")
+
+    if not quote_verified:
+        if evidence.source_url not in SOURCE_CACHE:
+            reasons.append("Source not found in cache")
+        else:
+            reasons.append("Quotation not found in source")
+
+    print(f"\nClaim: {evidence.claim}")
+    print(f"Source: {evidence.source_url}")
+    print(f"Quote verified: {quote_verified}")
+
+    if reasons:
+        rejected_evidence.append(evidence)
+        print("Decision: REJECTED")
+
+        for reason in reasons:
+            print(f"Reason: {reason}")
+
+    else:
+        accepted_evidence.append(evidence)
+        print("Decision: ACCEPTED")
+
+
+print("\n--- EVIDENCE QUALITY GATE ---")
+print("Total evidence:", len(findings.evidence))
+print("Verified quotations:", verified_count)
+print("Accepted:", len(accepted_evidence))
+print("Rejected:", len(rejected_evidence))
+
+if findings.evidence:
+    verification_rate = (
+        verified_count / len(findings.evidence)
+    ) * 100
+
+    print(f"Quotation verification rate: {verification_rate:.1f}%")
+
+
+# Experiment B. 
+
+
+
+unique_sources = {
+    evidence.source_url
+    for evidence in accepted_evidence
+}
+
+domains = Counter(
+    urlparse(evidence.source_url).hostname
+    for evidence in accepted_evidence
+)
+
+print("\n--- SOURCE DIVERSITY ---")
+print("Unique URLs:", len(unique_sources))
+print("Unique hostnames:", len(domains))
+
+for domain, count in domains.most_common():
+    print(f"{domain}: {count} evidence items")
+
+print("\n--- RESEARCH BUDGET ---")
+print(json.dumps(get_research_budget(), indent=2))
