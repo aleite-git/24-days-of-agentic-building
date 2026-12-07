@@ -1,4 +1,6 @@
 from ddgs import DDGS
+import requests
+import trafilatura
 
 
 
@@ -36,4 +38,40 @@ SEARCH_TOOL = {
     "strict": True
 }
 
+def read_webpage(url: str): 
+    try:
+        response = requests.get(url, timeout=15)
+        response.raise_for_status()
 
+        content = trafilatura.extract(response.text)
+
+        if not content:
+            return "Unable to extract webpage content."
+
+        return content
+
+    except Exception as error:
+        return f"[WEBPAGE READ FAILED] {error}"
+
+    
+READ_TOOL = {
+
+    "type": "function",
+    "name": "read_webpage",
+    "description": (
+        "Read the content of a webpage to obtain"
+        "more detailed information than search results provides."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "url": {
+                "type": "string",
+                "description": "The URL of the webpage to read."
+            }
+        },
+        "required": ["url"],
+        "additionalProperties": False
+    },
+    "strict": True
+}
