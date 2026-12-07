@@ -1,6 +1,7 @@
 from schemas import ResearchPlan
 from tools import SEARCH_TOOL, search_web, READ_TOOL, read_webpage
 import json
+from tools import SOURCE_CACHE
 
 
 def execute_plan(client, model,plan: ResearchPlan):
@@ -122,5 +123,13 @@ def execute_plan(client, model,plan: ResearchPlan):
             "priority": question.priority,
             "answer": response.output_text
         })
+
+
+        print("\n--- CACHE DEBUG ---")
+        print("Question completed:", question.priority)
+        print("Cached webpages:", len(SOURCE_CACHE))
+
+        for url in SOURCE_CACHE:
+            print(url)
 
     return results

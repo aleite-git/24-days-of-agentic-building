@@ -2,14 +2,14 @@ from ddgs import DDGS
 import requests
 import trafilatura
 
-
+SOURCE_CACHE = {}
 
 def search_web(query: str):
     try:
         results = DDGS().text(
             query,
             max_results=5,
-            backend="bing"
+            backend="yahoo"
         )
     except Exception as error:
         print(f"[SEARCH FAILED] {error}")
@@ -39,6 +39,14 @@ SEARCH_TOOL = {
 }
 
 def read_webpage(url: str): 
+
+
+    if url in SOURCE_CACHE:
+        print(f"[CACHE HIT] {url}")
+        return SOURCE_CACHE[url]
+
+    print(f"[CACHE MISS] {url}")
+    
     try:
         response = requests.get(url, timeout=15)
         response.raise_for_status()
@@ -47,6 +55,10 @@ def read_webpage(url: str):
 
         if not content:
             return "Unable to extract webpage content."
+
+        SOURCE_CACHE[url] = content
+        
+        print(f"[CACHE STORED] {url}")
 
         return content
 

@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 from openai import OpenAI
 from planner import create_plan
 from orchestrator import execute_plan
+from tools import SOURCE_CACHE
 load_dotenv()
 
 client = OpenAI()
@@ -25,5 +26,14 @@ for result in results:
     print(f"Question: {result['question']}")
     print(f"Answer: {result['answer']}")
     print(f"--- END OF QUESTION {result['priority']} ---")
-    
 
+print("\n--- SOURCE CACHE SUMMARY ---")
+
+print("Cached webpages:", len(SOURCE_CACHE))
+
+for url, content in SOURCE_CACHE.items():
+    print(f"\nURL: {url}")
+    print(f"Characters stored: {len(content):,}")
+
+print("\nTotal characters cached:",
+      sum(len(content) for content in SOURCE_CACHE.values()))
