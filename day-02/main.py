@@ -1,22 +1,30 @@
 
+from datetime import date
+
 from dotenv import load_dotenv
 from agents import Agent, Runner
+
 from models import get_model
 from schemas import ResearchPlan
-from datetime import date
-from verification import verify_quote
-from tools import SOURCE_CACHE
-from research import create_researcher
-from collections import Counter
-from urllib.parse import urlparse
-import json
-from evaluation import evaluate_research
-from tools import (
-    reset_research_budget,
-    get_research_budget
-)
+from orchestrator import execute_research_plan
+
 
 load_dotenv()
+
+
+# -------------------------
+# RESEARCH OBJECTIVE
+# -------------------------
+
+objective = (
+    "Investigate whether nuclear energy is a good "
+    "solution for powering AI data centres."
+)
+
+
+# -------------------------
+# RESEARCH PLANNER
+# -------------------------
 
 planner = Agent(
     name="Research Planner",
@@ -34,175 +42,167 @@ planner = Agent(
     output_type=ResearchPlan
 )
 
-reset_research_budget(
-    max_searches=3,
-    max_reads=5
-)
-
-result = Runner.run_sync(
+planner_result = Runner.run_sync(
     planner,
-    "Investigate whether nuclear energy is a good "
-    "solution for powering AI data centres.",
+    objective,
     max_turns=3
 )
 
-plan = result.final_output
+plan = planner_result.final_output
 
 print("\n--- RESEARCH PLAN ---")
 print(plan.model_dump_json(indent=2))
 
-print("\n--- OUTPUT TYPE ---")
-print(type(plan))
+
+# -------------------------
+# EXECUTE RESEARCH PLAN
+# -------------------------
+
+results = execute_research_plan(plan)
 
 
-print("\n--- PRIORITISED RESEARCH QUESTIONS ---")
+# -------------------------
+# AGGREGATE RESULTS
+# -------------------------
 
-questions = sorted(
-    plan.questions,
-    key=lambda q: q.priority
-)
+completed = [
+    r for r in results
+    if r["status"] == "completed"
+]
 
-for question in questions:
-    print(question.priority, question.question)
+failed = [
+    r for r in results
+    if r["status"] == "failed"
+]
 
-researcher = create_researcher()
+sufficient = [
+    r for r in completed
+    if r["evaluation"]["sufficient"]
+]
 
-first_question = questions[0]
+insufficient = [
+    r for r in completed
+    if not r["evaluation"]["sufficient"]
+]
 
-print("\n--- SELECTED RESEARCH QUESTION ---")
-print(first_question.question)
+all_evidence = [
+    evidence
+    for result in completed
+    for evidence in result["verification"]["accepted"]
+]
 
-print("\n--- RATIONALE ---")
-print(first_question.rationale)
-
-research_input = (
-    f"Overall objective: {plan.objective}\n\n"
-    f"Research question: {first_question.question}\n\n"
-    f"Why this matters: {first_question.rationale}"
-)
-
-research_result = Runner.run_sync(
-    researcher,
-    research_input,
-    max_turns=15
-)
-
-print("\n--- RESEARCH FINDINGS ---")
-print(research_result.final_output)
-
-planner_usage = result.context_wrapper.usage
-research_usage = research_result.context_wrapper.usage
-
-print("\n--- COMBINED USAGE ---")
-
-print(
-    "Requests:",
-    planner_usage.requests + research_usage.requests
-)
-
-print(
-    "Input tokens:",
-    planner_usage.input_tokens + research_usage.input_tokens
-)
-
-print(
-    "Output tokens:",
-    planner_usage.output_tokens + research_usage.output_tokens
-)
-
-print(
-    "Total tokens:",
-    planner_usage.total_tokens + research_usage.total_tokens
-)
+all_gaps = [
+    gap
+    for result in completed
+    for gap in result["findings"].knowledge_gaps
+]
 
 
-# experiment A.
+# -------------------------
+# EXECUTION SUMMARY
+# -------------------------
 
-findings = research_result.final_output
+print("\n--- RESEARCH EXECUTION SUMMARY ---")
 
-MIN_CREDIBILITY = 4
-MIN_RELEVANCE = 4
+print("Planned questions:", len(plan.questions))
+print("Completed questions:", len(completed))
+print("Failed questions:", len(failed))
+print("Sufficient questions:", len(sufficient))
+print("Insufficient questions:", len(insufficient))
+print("Accepted evidence items:", len(all_evidence))
+print("Reported knowledge gaps:", len(all_gaps))
 
-accepted_evidence = []
-rejected_evidence = []
 
-verified_count = 0
+# -------------------------
+# QUESTION STATUS
+# -------------------------
 
-print("\n--- EVIDENCE VERIFICATION ---")
+print("\n--- QUESTION STATUS ---")
 
-for evidence in findings.evidence:
-    reasons = []
+for result in results:
 
-    quote_verified = verify_quote(
-        evidence.source_url,
-        evidence.supporting_quote
+    print(f"\nQuestion: {result['question']}")
+
+    if result["status"] == "failed":
+        print("Status: FAILED")
+        print("Error:", result["error"])
+        continue
+
+    evaluation = result["evaluation"]
+
+    if evaluation["sufficient"]:
+        print("Status: SUFFICIENT")
+    else:
+        print("Status: INSUFFICIENT")
+
+        for issue in evaluation["issues"]:
+            print(f"- {issue}")
+
+    print(
+        "Accepted evidence:",
+        evaluation["accepted_evidence"]
     )
 
-    if quote_verified:
-        verified_count += 1
-
-    if evidence.credibility_score < MIN_CREDIBILITY:
-        reasons.append("Insufficient credibility")
-
-    if evidence.relevance_score < MIN_RELEVANCE:
-        reasons.append("Insufficient relevance")
-
-    if not quote_verified:
-        if evidence.source_url not in SOURCE_CACHE:
-            reasons.append("Source not found in cache")
-        else:
-            reasons.append("Quotation not found in source")
-
-    print(f"\nClaim: {evidence.claim}")
-    print(f"Source: {evidence.source_url}")
-    print(f"Quote verified: {quote_verified}")
-
-    if reasons:
-        rejected_evidence.append(evidence)
-        print("Decision: REJECTED")
-
-        for reason in reasons:
-            print(f"Reason: {reason}")
-
-    else:
-        accepted_evidence.append(evidence)
-        print("Decision: ACCEPTED")
+    print(
+        "Verification rate:",
+        f"{evaluation['verification_rate']:.1%}"
+    )
 
 
-print("\n--- EVIDENCE QUALITY GATE ---")
-print("Total evidence:", len(findings.evidence))
-print("Verified quotations:", verified_count)
-print("Accepted:", len(accepted_evidence))
-print("Rejected:", len(rejected_evidence))
+# -------------------------
+# KNOWLEDGE GAPS
+# -------------------------
 
-if findings.evidence:
-    verification_rate = (
-        verified_count / len(findings.evidence)
-    ) * 100
+print("\n--- ALL KNOWLEDGE GAPS ---")
 
-    print(f"Quotation verification rate: {verification_rate:.1f}%")
+for i, gap in enumerate(all_gaps, start=1):
+    print(f"{i}. {gap}")
 
 
-# Experiment B. 
+# -------------------------
+# RESOURCE USAGE
+# -------------------------
 
+planner_usage = planner_result.context_wrapper.usage
 
-
-unique_sources = {
-    evidence.source_url
-    for evidence in accepted_evidence
+total_usage = {
+    "requests": planner_usage.requests,
+    "input_tokens": planner_usage.input_tokens,
+    "output_tokens": planner_usage.output_tokens,
+    "total_tokens": planner_usage.total_tokens
 }
 
-domains = Counter(
-    urlparse(evidence.source_url).hostname
-    for evidence in accepted_evidence
+for result in completed:
+
+    for key in total_usage:
+        total_usage[key] += result["usage"][key]
+
+total_searches = sum(
+    r["budget"]["searches_used"]
+    for r in results
 )
 
-print("\n--- SOURCE DIVERSITY ---")
-print("Unique URLs:", len(unique_sources))
-print("Unique hostnames:", len(domains))
+total_reads = sum(
+    r["budget"]["reads_used"]
+    for r in results
+)
 
-for domain, count in domains.most_common():
-    print(f"{domain}: {count} evidence items")
+total_cache_hits = sum(
+    r["budget"]["cache_hits"]
+    for r in results
+)
 
-print("\n--- RESEARCH BUDGET ---")
-print(json.dumps(get_research_budget(), indent=2))
+print("\n--- TOTAL RESOURCE USAGE ---")
+
+for key, value in total_usage.items():
+    print(f"{key}: {value:,}")
+
+print("Searches:", total_searches)
+print("Webpage retrieval attempts:", total_reads)
+print("Cache hits:", total_cache_hits)
+
+if failed:
+    print(
+        "Warning: Token usage excludes failed "
+        "research executions."
+    )

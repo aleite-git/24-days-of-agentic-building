@@ -9,7 +9,7 @@ def create_plan(client, model, objective):
         instructions=(
             "You are a research planner. "
             "Break the user's research objective into "
-            "3 to 5 distinct research questions. "
+            "1 to 3 distinct research questions. "
             "Explain why each question matters. "
             "Assign priority 1 to the most important question. "
             "Do not conduct the research or answer "

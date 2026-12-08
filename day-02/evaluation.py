@@ -3,6 +3,7 @@ from schemas import Evidence, ResearchFindings
 from tools import SOURCE_CACHE
 
 
+
 MIN_EVIDENCE = 3
 MIN_SOURCES = 2
 MIN_VERIFICATION_RATE = 0.8

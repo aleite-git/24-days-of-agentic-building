@@ -139,7 +139,7 @@ def execute_plan(client, model,plan: ResearchPlan):
         results.append({
             "question": question.question,
             "priority": question.priority,
-            "findings": findings
+            "findings": findings    
         })
 
 
