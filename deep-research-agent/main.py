@@ -21,11 +21,30 @@ print("\n---- EXECUTING RESEARCH PLAN ----")
 results =  execute_plan(client, model, plan)
 
 print("\n--- RESEARCH RESULTS ---")
+
 for result in results:
-    print(f"\n\n\n--- QUESTION {result['priority']} ---")
-    print(f"Question: {result['question']}")
-    print(f"Answer: {result['answer']}")
-    print(f"--- END OF QUESTION {result['priority']} ---")
+
+    findings = result["findings"]
+
+    print(f"\nQuestion: {result['question']}")
+
+    print("\n--- SUMMARY ---")
+    print(findings.summary)
+
+    print("\n--- EVIDENCE ---")
+    print("Evidence items:", len(findings.evidence))
+
+    for evidence in findings.evidence:
+        print(f"\nClaim: {evidence.claim}")
+        print(f"Quote: {evidence.supporting_quote}")
+        print(f"Source: {evidence.source_url}")
+        print(f"Limitation: {evidence.limitation}")
+
+    print("\n--- KNOWLEDGE GAPS ---")
+
+    for gap in findings.knowledge_gaps:
+        print(f"- {gap}")
+
 
 print("\n--- SOURCE CACHE SUMMARY ---")
 
