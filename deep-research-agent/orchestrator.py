@@ -2,6 +2,7 @@ from schemas import ResearchPlan, ResearchFindings
 from tools import SEARCH_TOOL, search_web, READ_TOOL, read_webpage
 import json
 from tools import SOURCE_CACHE
+from verification import verify_evidence
 
 
 
@@ -81,6 +82,9 @@ def execute_plan(client, model,plan: ResearchPlan):
         for item in response.output:
             if item.type == "function_call":
                 if item.name == "read_webpage":
+
+
+
                     arguments = json.loads(item.arguments)
                     print("\n--- READING WEBPAGE ---")
                     url = arguments["url"]
@@ -132,15 +136,29 @@ def execute_plan(client, model,plan: ResearchPlan):
         )
 
 
+
         findings = ResearchFindings.model_validate_json(
             response.output_text
         )
 
+        verified_evidence = []
+        rejected_evidence = []
+
+        for evidence in findings.evidence:
+
+            if verify_evidence(evidence, SOURCE_CACHE):
+                verified_evidence.append(evidence)
+            else:
+                rejected_evidence.append(evidence)
+
         results.append({
             "question": question.question,
             "priority": question.priority,
-            "findings": findings    
+            "findings": findings,
+            "verified_evidence": verified_evidence,
+            "rejected_evidence": rejected_evidence
         })
+
 
 
         print("\n--- CACHE DEBUG ---")

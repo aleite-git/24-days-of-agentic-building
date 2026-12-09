@@ -22,28 +22,51 @@ results =  execute_plan(client, model, plan)
 
 print("\n--- RESEARCH RESULTS ---")
 
+
 for result in results:
 
     findings = result["findings"]
+    verified = result["verified_evidence"]
+    rejected = result["rejected_evidence"]
+
+    total = len(findings.evidence)
 
     print(f"\nQuestion: {result['question']}")
 
-    print("\n--- SUMMARY ---")
+    print("\n--- SUMMARY (UNVERIFIED) ---")
     print(findings.summary)
 
-    print("\n--- EVIDENCE ---")
-    print("Evidence items:", len(findings.evidence))
+    print("\n--- VERIFICATION SUMMARY ---")
+    print("Total evidence:", total)
+    print("Verified:", len(verified))
+    print("Rejected:", len(rejected))
 
-    for evidence in findings.evidence:
+    if total > 0:
+        rate = len(verified) / total * 100
+        print(f"Verification rate: {rate:.1f}%")
+    else:
+        print("Verification rate: N/A")
+
+    print("\n--- VERIFIED QUOTATIONS ---")
+
+    for evidence in verified:
         print(f"\nClaim: {evidence.claim}")
         print(f"Quote: {evidence.supporting_quote}")
         print(f"Source: {evidence.source_url}")
         print(f"Limitation: {evidence.limitation}")
 
+    print("\n--- REJECTED EVIDENCE ---")
+
+    for evidence in rejected:
+        print(f"\nClaim: {evidence.claim}")
+        print(f"Quote: {evidence.supporting_quote}")
+        print(f"Source: {evidence.source_url}")
+
     print("\n--- KNOWLEDGE GAPS ---")
 
     for gap in findings.knowledge_gaps:
         print(f"- {gap}")
+
 
 
 print("\n--- SOURCE CACHE SUMMARY ---")
