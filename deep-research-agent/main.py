@@ -5,20 +5,27 @@ from openai import OpenAI
 from planner import create_plan
 from orchestrator import execute_plan
 from tools import SOURCE_CACHE
+from budget import ResearchBudget
 load_dotenv()
 
 client = OpenAI()
 model = os.environ["OPENAI_MODEL"]
 
+budget = ResearchBudget (
+    max_downloads= 15,
+    max_searches=10,
+    max_llm_calls=20
+)
+
 objective = input("What would you like to research? ")
 
-plan = create_plan(client, model, objective)
+plan = create_plan(client, model, objective, budget)
 
 print("\n--- RESEARCH OBJECTIVE ---")
 print(plan.objective)
 
 print("\n---- EXECUTING RESEARCH PLAN ----")
-results =  execute_plan(client, model, plan)
+results =  execute_plan(client, model, plan, budget)
 
 print("\n--- RESEARCH RESULTS ---")
 
@@ -79,3 +86,29 @@ for url, content in SOURCE_CACHE.items():
 
 print("\nTotal characters cached:",
       sum(len(content) for content in SOURCE_CACHE.values()))
+
+
+
+print("\n--- RESEARCH BUDGET SUMMARY ---")
+
+print(
+    f"LLM calls: "
+    f"{budget.llm_calls}/{budget.max_llm_calls}"
+)
+
+print(
+    f"Web searches: "
+    f"{budget.searches}/{budget.max_searches}"
+)
+
+print(
+    f"Webpage downloads: "
+    f"{budget.downloads}/{budget.max_downloads}"
+)
+
+print("\n--- RESEARCH COVERAGE ---")
+
+print(f"Planned questions: {len(plan.questions)}")
+print(f"Processed questions: {len(results)}")
+print(f"Unprocessed questions: {len(plan.questions) - len(results)}")
+

@@ -3,10 +3,11 @@ from tools import SEARCH_TOOL, search_web, READ_TOOL, read_webpage
 import json
 from tools import SOURCE_CACHE
 from verification import verify_evidence
+from budget import ResearchBudget
 
+LLM_CALLS_PER_QUESTION = 3
 
-
-def execute_plan(client, model,plan: ResearchPlan):
+def execute_plan(client, model,plan: ResearchPlan, budget:ResearchBudget):
 
     questions = sorted(plan.questions,
                        key=lambda q: q.priority)
@@ -16,10 +17,28 @@ def execute_plan(client, model,plan: ResearchPlan):
     results = []
 
     for question in questions:
-        print (f"\nExecuting question {question.priority}")
-        #print(f"\nQuestion: {question.question}")
-        #print(f"\nRationale: {question.rationale}")
+
+
+        remaining_calls = (
+            budget.max_llm_calls - budget.llm_calls
+        )
+
+        print("\n--- BUDGET DEBUG ---")
+
+
+        if remaining_calls < LLM_CALLS_PER_QUESTION:
+            print(
+                "[BUDGET] Insufficient LLM calls "
+                "to complete another research question."
+            )
+            break
         
+        print (f"\nExecuting question {question.priority}")
+
+        
+        if not budget.consume_llm_call():
+            print("[BUDGET] LLM call limit reached.")
+            break
         response = client.responses.create(
             model=model,
             instructions=(
@@ -50,7 +69,8 @@ def execute_plan(client, model,plan: ResearchPlan):
                     print(arguments["query"])
 
                     search_results = search_web(
-                        arguments["query"]
+                        arguments["query"],
+                        budget
                     )
 
                     print ("\n--- SEARCH RESULTS ---")
@@ -60,7 +80,9 @@ def execute_plan(client, model,plan: ResearchPlan):
                         "call_id": item.call_id,
                         "output": json.dumps(search_results)
                     })
-
+        if not budget.consume_llm_call():
+            print("[BUDGET] LLM call limit reached.")
+            break
         response = client.responses.create(
             model=model,
             previous_response_id=response.id,
@@ -91,7 +113,7 @@ def execute_plan(client, model,plan: ResearchPlan):
                     print(url)
 
                     content = read_webpage(
-                        url
+                        url, budget
                     )
 
                     print("\n--- WEBPAGE CONTENT ---")
@@ -102,7 +124,9 @@ def execute_plan(client, model,plan: ResearchPlan):
                         "call_id": item.call_id,
                         "output": content
                     })
-
+        if not budget.consume_llm_call():
+            print("[BUDGET] LLM call limit reached.")
+            break
         response = client.responses.create(
             model=model,
             previous_response_id=response.id,

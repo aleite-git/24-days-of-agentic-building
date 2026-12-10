@@ -1,8 +1,14 @@
 
 from schemas import ResearchPlan
+from budget import ResearchBudget
 
 
-def create_plan(client, model, objective):
+def create_plan(client, model, objective, budget: ResearchBudget):
+
+    if not budget.consume_llm_call():
+        raise RuntimeError(
+            "LLM budget exhausted. Cannot generate research plan."
+        )
 
     response = client.responses.create(
         model=model,
