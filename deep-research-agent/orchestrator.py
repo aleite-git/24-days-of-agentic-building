@@ -4,10 +4,11 @@ import json
 from tools import SOURCE_CACHE
 from verification import verify_evidence
 from budget import ResearchBudget
+from evaluation import EvaluationCriteria, evaluate_research
 
 LLM_CALLS_PER_QUESTION = 3
 
-def execute_plan(client, model,plan: ResearchPlan, budget:ResearchBudget):
+def execute_plan(client, model,plan: ResearchPlan, budget:ResearchBudget, criteria: EvaluationCriteria):
 
     questions = sorted(plan.questions,
                        key=lambda q: q.priority)
@@ -175,15 +176,22 @@ def execute_plan(client, model,plan: ResearchPlan, budget:ResearchBudget):
             else:
                 rejected_evidence.append(evidence)
 
+        
+        evaluation = evaluate_research(
+            verified_evidence,
+            rejected_evidence,
+            findings.knowledge_gaps,
+            criteria
+        )
+
         results.append({
             "question": question.question,
             "priority": question.priority,
             "findings": findings,
             "verified_evidence": verified_evidence,
-            "rejected_evidence": rejected_evidence
+            "rejected_evidence": rejected_evidence,
+            "evaluation": evaluation
         })
-
-
 
         print("\n--- CACHE DEBUG ---")
         print("Question completed:", question.priority)

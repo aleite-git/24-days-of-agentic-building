@@ -6,6 +6,7 @@ from planner import create_plan
 from orchestrator import execute_plan
 from tools import SOURCE_CACHE
 from budget import ResearchBudget
+from evaluation import EvaluationCriteria
 load_dotenv()
 
 client = OpenAI()
@@ -17,6 +18,12 @@ budget = ResearchBudget (
     max_llm_calls=20
 )
 
+criteria = EvaluationCriteria(
+    min_verified_evidence=3,
+    min_distinct_sources=2,
+    min_verification_rate=0.8
+)
+
 objective = input("What would you like to research? ")
 
 plan = create_plan(client, model, objective, budget)
@@ -25,7 +32,7 @@ print("\n--- RESEARCH OBJECTIVE ---")
 print(plan.objective)
 
 print("\n---- EXECUTING RESEARCH PLAN ----")
-results =  execute_plan(client, model, plan, budget)
+results =  execute_plan(client, model, plan, budget, criteria)
 
 print("\n--- RESEARCH RESULTS ---")
 
@@ -35,6 +42,7 @@ for result in results:
     findings = result["findings"]
     verified = result["verified_evidence"]
     rejected = result["rejected_evidence"]
+    evaluation = result["evaluation"]
 
     total = len(findings.evidence)
 
@@ -74,6 +82,24 @@ for result in results:
     for gap in findings.knowledge_gaps:
         print(f"- {gap}")
 
+    
+    print("\n--- RESEARCH EVALUATION ---")
+
+    print("Verified evidence:", evaluation.verified_count)
+    print("Distinct sources:", evaluation.distinct_sources)
+    print("Knowledge gaps:", evaluation.knowledge_gap_count)
+
+    if evaluation.sufficient:
+        print("Status: SUFFICIENT")
+    else:
+        print("Status: INSUFFICIENT")
+
+        print("\nReasons:")
+
+        for reason in evaluation.reasons:
+            print(f"- {reason}")
+
+
 
 
 print("\n--- SOURCE CACHE SUMMARY ---")
@@ -111,4 +137,21 @@ print("\n--- RESEARCH COVERAGE ---")
 print(f"Planned questions: {len(plan.questions)}")
 print(f"Processed questions: {len(results)}")
 print(f"Unprocessed questions: {len(plan.questions) - len(results)}")
+
+
+
+sufficient_count = sum(
+    1
+    for result in results
+    if result["evaluation"].sufficient
+)
+
+insufficient_count = len(results) - sufficient_count
+
+print("\n--- OVERALL RESEARCH EVALUATION ---")
+
+print("Planned questions:", len(plan.questions))
+print("Sufficient questions:", sufficient_count)
+print("Insufficient questions:", insufficient_count)
+print("Unprocessed questions:", len(plan.questions) - len(results))
 
