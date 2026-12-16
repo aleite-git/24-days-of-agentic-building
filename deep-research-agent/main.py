@@ -47,6 +47,7 @@ for result in results:
     total = len(findings.evidence)
 
     print(f"\nQuestion: {result['question']}")
+    print(f"Research attempts: {result['attempts']}")
 
     print("\n--- SUMMARY (UNVERIFIED) ---")
     print(findings.summary)
@@ -154,4 +155,26 @@ print("Planned questions:", len(plan.questions))
 print("Sufficient questions:", sufficient_count)
 print("Insufficient questions:", insufficient_count)
 print("Unprocessed questions:", len(plan.questions) - len(results))
+
+
+total_attempts = sum(
+    result["attempts"]
+    for result in results
+)
+
+followup_attempts = total_attempts - len(results)
+
+questions_revisited = sum(
+    1
+    for result in results
+    if result["attempts"] > 1
+)
+
+print("\n--- ADAPTIVE RESEARCH SUMMARY ---")
+
+print("Initial research attempts:", len(results))
+print("Follow-up attempts:", followup_attempts)
+print("Total research attempts:", total_attempts)
+print("Questions revisited:", questions_revisited)
+
 
