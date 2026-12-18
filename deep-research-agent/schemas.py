@@ -30,3 +30,11 @@ class ResearchFindings(BaseModel):
     summary: str
     evidence: list[Evidence]
     knowledge_gaps: list[str]
+
+class RetrievalResult(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    success: bool
+    url: str
+    content: str | None = None
+    error: str | None = None
